@@ -127,6 +127,9 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    */
   protected static $data = [];
 
+  /** @var int[]|null IDs of registered extensions loaded for this request. */
+  protected static $registeredIds = null;
+
   /**
    * Storage for extension data
    * ['com_joomgallery' => [id1, id2, ...], ...]
@@ -797,7 +800,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
   {
     $cdata = $this->requestExtensionData(self::EXTENSIONS_URL);
 
-    if($this->id > 0 && empty(self::$data))
+    if($this->id > 0 && (self::$registeredIds === null || $cdata))
     {
       if(!$cdata)
       {
@@ -816,14 +819,9 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
       {
         $query = $this->db->getQuery(true);
 
-        $query->select($this->db->quoteName(['extension_id', 'name', 'type', 'element', 'folder', 'params', 'custom_data']))
+        $query->select($this->db->quoteName(['extension_id', 'name', 'type', 'element', 'folder', 'client_id', 'enabled', 'params', 'custom_data']))
           ->from('#__extensions')
           ->where($this->db->quoteName('extension_id') . ' IN (' . implode(',', array_map('intval', $ids)) . ')');
-
-        if($onlyEnabled)
-        {
-          $query->where($this->db->quoteName('enabled') . ' = ' . '1');
-        }
 
         $this->db->setQuery($query);
 
@@ -832,6 +830,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
         try
         {
           $extensions = $this->db->loadObjectList('extension_id') ?: [];
+          self::$registeredIds = array_keys($extensions);
         }
         catch(\Exception $e)
         {
@@ -845,27 +844,26 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
 
         self::$data = array_replace(self::$data, $extensions);
       }
+      else
+      {
+        self::$registeredIds = [];
+      }
     }
 
-    // Return names
-    if($mode == 'names')
+    $extensions = [];
+
+    foreach(self::$registeredIds ?? [] as $id)
     {
-      $names = [];
-
-      foreach(self::$data as $id => $extension)
+      $extension = self::$data[$id];
+      if($onlyEnabled && !(int) $extension->get('enabled'))
       {
-        $name = $extension->get('name');
-
-        if(!key_exists($name, $names))
-        {
-          array_push($names, $name);
-        }
+        continue;
       }
 
-      return $names;
+      $extensions[] = $mode === 'names' ? $extension->get('name') : $id;
     }
 
-    return array_keys(self::$data);
+    return $extensions;
   }
 
   /**
@@ -1230,6 +1228,11 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     try
     {
       $this->db->execute();
+
+      if(isset(self::$data[$id]) && (!$type || self::$data[$id]->get('type') === $type))
+      {
+        self::$data[$id]->set('enabled', 0);
+      }
     }
     catch(\Exception $e)
     {
@@ -1256,6 +1259,11 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
 
     $this->db->setQuery($query);
     $this->db->execute();
+
+    if(isset(self::$data[$id]))
+    {
+      self::$data[$id]->set('enabled', 1);
+    }
   }
 
   /**
