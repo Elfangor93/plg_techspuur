@@ -127,7 +127,11 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    */
   protected static $data = [];
 
-  /** @var int[]|null IDs of registered extensions loaded for this request. */
+  /**
+   * IDs of registered extensions loaded for this request. 
+   * @var    int[]|null
+   * @since  1.1.0
+   */
   protected static $registeredIds = null;
 
   /**
@@ -429,13 +433,6 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
 
       $forceUpdate = \boolval($params['jform']['params']['force_update']);
       $app->setUserState(strtolower($extensionName) . '.license.force_update', $forceUpdate);
-
-      // Module publication is stored in #__modules, whereas Techspuur disables
-      // the extension record. Re-enable that record before checking again.
-      if($forceUpdate && $extension->get('type') === 'module')
-      {
-        $this->enable((int) $extension->get('extension_id'));
-      }
     }
   }
 
@@ -478,8 +475,12 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     // forms expose it as "module".
     $extensionName = $data->name ?? $data->module ?? '';
 
-    // Run this plugin only for tech.spuur extension forms
-    if(!$extensionName || !\in_array($extensionName, $this->getExtensions('names')))
+    // Allow a disabled module to reach a pending forced license check.
+    $forceUpdateKey = strtolower($extensionName) . '.license.force_update';
+    $forceUpdate    = $app->getUserState($forceUpdateKey, false);
+    $onlyEnabled    = !($forceUpdate && isset($data->module));
+
+    if(!$extensionName || !\in_array($extensionName, $this->getExtensions('names', $onlyEnabled)))
     {
       return;
     }
@@ -512,25 +513,33 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     $app->setUserState($extension->get('element') . '.request.date', null);
     $app->setUserState($extension->get('element') . '.license.state', null);
 
-    if( key_exists('username', $data->params) && $data->params['username'] &&
-        key_exists('dlid', $data->params) && $data->params['dlid'] &&
-        $app->getUserState(strtolower($extension->get('name')) . '.license.force_update', false)
-    )
-    {
-      $this->loadLanguageFile($extension->get('extension_id'));
-
-      // Force a new license validation
-      $data_params    = new Registry($data->params);
-      $ressource_name = Text::_(strtoupper($extension->get('name')) . '_SPFA_RESSOURCE_NAME'); // Name of the SPFA ressource
-      $this->requestLicenseData($extension->get('extension_id'), $data_params, $extension->get('element'), $ressource_name, true);
-      $app->enqueueMessage(Text::_('PLG_SYSTEM_TECHSPUUR_SUCCESS_LICENSE_REQUEST_FORCED'), 'info');
-      $app->setUserState(strtolower($extension->get('name')) . '.license.force_update', false);
-    }
-
     try
     {
+      $id          = (int) $extension->get('extension_id');
+      $licenseData = null;
+
+      if($forceUpdate && !empty($data->params['username']) && !empty($data->params['dlid']))
+      {
+        $app->setUserState($forceUpdateKey, false);
+        $this->loadLanguageFile($id);
+
+        // Use the result of the forced validation for this form request.
+        $dataParams   = new Registry($data->params);
+        $resourceName = Text::_(strtoupper($extension->get('name')) . '_SPFA_RESSOURCE_NAME');
+        $this->requestLicenseData($id, $dataParams, $extension->get('element'), $resourceName, true);
+        $licenseData  = $this->getCustomData($id);
+
+        // Restore the module extension only after confirming an active license.
+        if($extension->get('type') === 'module' && (int) $licenseData->get('state') === 1 && !(int) $extension->get('enabled'))
+        {
+          $this->enable($id);
+        }
+
+        $app->enqueueMessage(Text::_('PLG_SYSTEM_TECHSPUUR_SUCCESS_LICENSE_REQUEST_FORCED'), 'info');
+      }
+
       // Check the license of the extension
-      $this->checkLicenseData($extension->get('extension_id'), $extension->get('element'), $extension->get('name'));
+      $this->checkLicenseData($id, $extension->get('element'), $extension->get('name'), $licenseData);
     }
     catch(\Throwable $e)
     {
@@ -1255,6 +1264,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
       ->update($this->db->quoteName('#__extensions'))
       ->set($this->db->quoteName('enabled') . ' = 1')
       ->where($this->db->quoteName('extension_id') . ' = :extension_id')
+      ->where($this->db->quoteName('enabled') . ' = 0')
       ->bind(':extension_id', $id, ParameterType::INTEGER);
 
     $this->db->setQuery($query);
