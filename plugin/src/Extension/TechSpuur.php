@@ -561,7 +561,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    *
    * @return  void
    *
-   * @since   __DEPLOY_VERSION__
+   * @since   1.2.0
    */
   private function handleLogEndpoint(): void
   {
@@ -644,7 +644,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    *
    * @return  string  The log directory
    *
-   * @since   __DEPLOY_VERSION__
+   * @since   1.2.0
    */
   private function getProtectedLogDirectory(): string
   {
@@ -685,7 +685,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    *
    * @return  void
    *
-   * @since   __DEPLOY_VERSION__
+   * @since   1.2.0
    */
   private function logSensitive(string $message, int $priority = Log::WARNING): void
   {
@@ -702,7 +702,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    *
    * @return  string   The masked value
    *
-   * @since   __DEPLOY_VERSION__
+   * @since   1.2.0
    */
   private function maskIdentifier(string $value): string
   {
@@ -1003,7 +1003,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    *
    * @return  void
    *
-   * @since   __DEPLOY_VERSION__
+   * @since   1.2.0
    */
   private function setParamsData(int $id, array $values): void
   {
@@ -1266,7 +1266,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    *
    * @return  void
    *
-   * @since   __DEPLOY_VERSION__
+   * @since   1.2.0
    */
   private function enable(int $id): void
   {
@@ -2245,7 +2245,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    * Verification can only be disabled explicitly while Joomla debug mode is active.
    *
    * @return  bool  True, if TLS certificates must be verified
-   * @since   __DEPLOY_VERSION__
+   * @since   1.2.0
    */
   private function shouldVerifyTls(): bool
   {
@@ -2275,7 +2275,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    * @param resource|null      $verboseFile
    *
    * @return array{body: string, headers: string, info: array<string, mixed>}
-   * @since  __DEPLOY_VERSION__
+   * @since  1.2.0
    */
   private function curlRequest(string $url, ?string $payload = null, array $headers = [], $verboseFile = null): array
   {
@@ -2353,7 +2353,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
    * @param array<string, mixed> $info
    *
    * @return array{host: string, server: string, addresses: array<int, string>, primary_ip: string, response_server: string}
-   * @since  __DEPLOY_VERSION__
+   * @since  1.2.0
    */
   private function verifyLicenseServerIdentity(string $url, array $info, string $headers): array
   {
