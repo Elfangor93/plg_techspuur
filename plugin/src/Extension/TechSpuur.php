@@ -13,6 +13,7 @@ namespace Elfangor93\Plugin\System\Techspuur\Extension;
 // No direct access
 \defined('_JEXEC') || die;
 
+use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Application\CMSWebApplicationInterface;
 use Joomla\CMS\Date\Date;
 use Joomla\CMS\Factory;
@@ -128,7 +129,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
   protected static $data = [];
 
   /**
-   * IDs of registered extensions loaded for this request. 
+   * IDs of registered extensions loaded for this request.
    * @var    int[]|null
    * @since  1.1.0
    */
@@ -527,7 +528,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
         $dataParams   = new Registry($data->params);
         $resourceName = Text::_(strtoupper($extension->get('name')) . '_SPFA_RESSOURCE_NAME');
         $this->requestLicenseData($id, $dataParams, $extension->get('element'), $resourceName, true);
-        $licenseData  = $this->getCustomData($id);
+        $licenseData = $this->getCustomData($id);
 
         // Restore the module extension only after confirming an active license.
         if($extension->get('type') === 'module' && (int) $licenseData->get('state') === 1 && !(int) $extension->get('enabled'))
@@ -557,14 +558,24 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
 
   /**
    * Serve or delete fixed-name TechSpuur logs through an administrator-only endpoint.
-   * 
+   *
    * @return  void
-   * 
+   *
    * @since   __DEPLOY_VERSION__
    */
   private function handleLogEndpoint(): void
   {
     $app    = $this->getApplication();
+
+    // This feature only applies in the site and administrator applications
+    if(
+      !($app instanceof CMSWebApplicationInterface) ||
+      (!$app->isClient('site') && !$app->isClient('administrator'))
+    )
+    {
+      return;
+    }
+
     $task   = $app->getInput()->getCmd('task');
     $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 
@@ -630,11 +641,9 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
 
   /**
    * Create the protected log directory and web-server deny rules when required.
-   * 
+   *
    * @return  string  The log directory
-   * 
-   * @return  void
-   * 
+   *
    * @since   __DEPLOY_VERSION__
    */
   private function getProtectedLogDirectory(): string
@@ -670,12 +679,12 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
 
   /**
    * Append masked credential diagnostics to the separately protected log.
-   * 
+   *
    * @param   string   $message    Log message
    * @param   int      $priority   Logging label
-   * 
+   *
    * @return  void
-   * 
+   *
    * @since   __DEPLOY_VERSION__
    */
   private function logSensitive(string $message, int $priority = Log::WARNING): void
@@ -688,16 +697,16 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
 
   /**
    * Append masked credential diagnostics to the separately protected log.
-   * 
+   *
    * @param   string   $value   The value to be masked
-   * 
+   *
    * @return  string   The masked value
-   * 
+   *
    * @since   __DEPLOY_VERSION__
    */
   private function maskIdentifier(string $value): string
   {
-    $length = strlen($value);
+    $length = \strlen($value);
 
     if($length <= 4)
     {
@@ -838,7 +847,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
 
         try
         {
-          $extensions = $this->db->loadObjectList('extension_id') ?: [];
+          $extensions          = $this->db->loadObjectList('extension_id') ?: [];
           self::$registeredIds = array_keys($extensions);
         }
         catch(\Exception $e)
@@ -864,6 +873,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     foreach(self::$registeredIds ?? [] as $id)
     {
       $extension = self::$data[$id];
+
       if($onlyEnabled && !(int) $extension->get('enabled'))
       {
         continue;
@@ -1369,7 +1379,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     // This feature only applies in the site and administrator applications
     if( !($app instanceof CMSWebApplicationInterface) ||
         (!$app->isClient('site') && !$app->isClient('administrator'))
-      )
+    )
     {
       return;
     }
@@ -1435,7 +1445,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
         }
 
         // Decode JSON response body data
-        $license_data_array = isset($response_body['data']) && is_string($response_body['data'])
+        $license_data_array = isset($response_body['data']) && \is_string($response_body['data'])
           ? json_decode($response_body['data'], true)
           : null;
 
@@ -1497,14 +1507,14 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
 
         $app->setUserState($element . '.request.date', $license_data->get('request_date'));
       }
-      elseif(in_array($response->code, [401, 403, 422], true))
+      elseif(\in_array($response->code, [401, 403, 422], true))
       {
         // The license server explicitly rejected the submitted credentials.
         Log::add(Text::sprintf('PLG_SYSTEM_TECHSPUUR_ERROR_REQUEST_LICENSE_DATA', 'License credentials rejected with HTTP ' . $response->code), Log::WARNING, 'techspuur');
         $this->logSensitive('Rejected response body: ' . substr($response->body, 0, 2000), Log::WARNING);
         $app->setUserState($element . '.request.date', $license_data->get('request_date'));
       }
-      elseif($response->code >= 500 || in_array($response->code, [0, 404, 408, 425, 429], true))
+      elseif($response->code >= 500 || \in_array($response->code, [0, 404, 408, 425, 429], true))
       {
         $this->markLicenseServerUnavailable($id, $element, 'HTTP ' . $response->code);
 
@@ -1608,7 +1618,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     }
     finally
     {
-      if(is_resource($verboseFile))
+      if(\is_resource($verboseFile))
       {
         fclose($verboseFile);
       }
@@ -1748,7 +1758,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     // This feature only applies in the site and administrator applications
     if( !($app instanceof CMSWebApplicationInterface) ||
         (!$app->isClient('site') && !$app->isClient('administrator'))
-      )
+    )
     {
       return new Date('1900-02-02 10:00:00');
     }
@@ -1786,7 +1796,12 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     $data->set('request_date', $now->toSql());
     $data->set('validation_error', substr(str_replace(["\r", "\n"], ' ', $reason), 0, 250));
     $this->setCustomData($id, $data);
-    $this->getApplication()->setUserState($element . '.request.date', $now->toSql());
+
+    $app = $this->getApplication();
+    if ($app instanceof CMSApplication)
+    {
+      $app->setUserState($element . '.request.date', $now->toSql());
+    }
 
     return $data;
   }
@@ -1810,7 +1825,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     // This feature only applies in the site and administrator applications
     if( !($app instanceof CMSWebApplicationInterface) ||
         (!$app->isClient('site') && !$app->isClient('administrator'))
-      )
+    )
     {
       return;
     }
@@ -1894,7 +1909,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     // This feature only applies in the site and administrator applications
     if( !($app instanceof CMSWebApplicationInterface) ||
         (!$app->isClient('site') && !$app->isClient('administrator'))
-      )
+    )
     {
       return false;
     }
@@ -2020,7 +2035,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
           throw new \RuntimeException('Unable to read the cached extensions metadata.');
         }
 
-        $xml = $this->mergeWithBundledExtensionsXml($this->validateExtensionsXml($cached));
+        $xml                    = $this->mergeWithBundledExtensionsXml($this->validateExtensionsXml($cached));
         self::$extensionsSource = 'cache';
 
         return $xml;
@@ -2038,7 +2053,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
       throw new \RuntimeException('The bundled extensions metadata is unavailable.');
     }
 
-    $xml = $this->validateExtensionsXml($bundled);
+    $xml                    = $this->validateExtensionsXml($bundled);
     self::$extensionsSource = 'bundled';
 
     return $xml;
@@ -2077,7 +2092,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
       throw new \RuntimeException('The bundled extensions metadata is unavailable.');
     }
 
-    $bundled       = $this->validateExtensionsXml($bundledBody);
+    $bundled        = $this->validateExtensionsXml($bundledBody);
     $resultDocument = new \DOMDocument('1.0', 'UTF-8');
 
     if(!$resultDocument->loadXML($catalogue->asXML(), LIBXML_NONET))
@@ -2102,7 +2117,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
       strtolower(trim($node->getAttribute('element'))),
       strtolower(trim($node->getAttribute('folder'))),
     ]);
-    $known = [];
+    $known    = [];
 
     foreach(dom_import_simplexml($bundled)->childNodes as $node)
     {
@@ -2146,7 +2161,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
     $server    = strtolower(trim((string) $xml->licenseServer['server']));
     $addresses = [];
 
-    if(count($xml->licenseServer) !== 1
+    if(\count($xml->licenseServer) !== 1
       || filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false
       || $server === '')
     {
@@ -2228,14 +2243,14 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
   /**
    * Determine whether TLS certificates must be verified.
    * Verification can only be disabled explicitly while Joomla debug mode is active.
-   * 
+   *
    * @return  bool  True, if TLS certificates must be verified
    * @since   __DEPLOY_VERSION__
    */
   private function shouldVerifyTls(): bool
   {
-    $disabled = defined('TECHSPUUR_DISABLE_TLS_VERIFICATION') && constant('TECHSPUUR_DISABLE_TLS_VERIFICATION') === true;
-    $debug    = defined('JDEBUG') && (bool) constant('JDEBUG');
+    $disabled = \defined('TECHSPUUR_DISABLE_TLS_VERIFICATION') && \constant('TECHSPUUR_DISABLE_TLS_VERIFICATION') === true;
+    $debug    = \defined('JDEBUG') && (bool) \constant('JDEBUG');
 
     if(!$disabled || !$debug)
     {
@@ -2297,7 +2312,7 @@ class TechSpuur extends CMSPlugin implements SubscriberInterface
       $options[CURLOPT_HTTPHEADER] = $headers;
     }
 
-    if(is_resource($verboseFile))
+    if(\is_resource($verboseFile))
     {
       $options[CURLOPT_VERBOSE] = true;
       $options[CURLOPT_STDERR]  = $verboseFile;

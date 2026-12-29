@@ -10,6 +10,7 @@
 
 namespace Elfangor93\Plugin\System\Techspuur\Field;
 
+// No direct access
 \defined('_JEXEC') || die();
 
 use Joomla\CMS\Factory;

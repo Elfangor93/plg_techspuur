@@ -8,12 +8,13 @@
  * **************************************************************************
  */
 
+// No direct access
 \defined('_JEXEC') || die;
 
 use Joomla\CMS\Language\Text;
 
 /** @var object $displayData */
-$escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$escape  = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $safeUrl = static function ($value) use ($escape): string {
   $url = trim((string) $value);
 
